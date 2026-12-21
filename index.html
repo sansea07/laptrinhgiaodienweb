@@ -2314,23 +2314,23 @@
       bindEvents();
       initGame(0, false);
     };
+    </script>
+    // Kiểm tra định kỳ phòng trường hợp chỉnh CSS trực tiếp
+      setInterval(verifyLockBar, 1500);
+  
+      // In chữ ký Nhà phát triển trong Console (F12)
+      console.log(
+        `%c 🔒 ${DEV_INFO.creatorLabel} ${DEV_INFO.creatorName} \n ⭐ ${DEV_INFO.mentorLabel} ${DEV_INFO.mentorName} `,
+        "background:#162218; color:#f5c84c; border:1px solid #d4af37; padding:6px 10px; font-weight:bold; font-size:12px;"
+      );
+    }
+  
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", initDevLock);
+    } else {
+      initDevLock();
+    }
+  })();
   </script>
-  // Kiểm tra định kỳ phòng trường hợp chỉnh CSS trực tiếp
-    setInterval(verifyLockBar, 1500);
-
-    // In chữ ký Nhà phát triển trong Console (F12)
-    console.log(
-      `%c 🔒 ${DEV_INFO.creatorLabel} ${DEV_INFO.creatorName} \n ⭐ ${DEV_INFO.mentorLabel} ${DEV_INFO.mentorName} `,
-      "background:#162218; color:#f5c84c; border:1px solid #d4af37; padding:6px 10px; font-weight:bold; font-size:12px;"
-    );
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initDevLock);
-  } else {
-    initDevLock();
-  }
-})();
-</script>
 </body>
 </html>
