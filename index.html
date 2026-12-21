@@ -1,0 +1,2259 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#15231a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Bộ đội Việt tìm mìn" />
+  <title>Bộ đội Việt tìm mìn — Chiến dịch Rà phá Bom mìn 3D</title>
+
+  <!-- Tailwind CSS & Three.js -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-dark: #15231a;
+      --bg-darker: #0e1812;
+      --cream: #eae8d5;
+      --gold: #e0c887;
+      --gold-dim: #b59d5e;
+      --olive: #85936c;
+      --panel: rgba(18, 31, 23, 0.92);
+      --danger: #d94a38;
+      --safe: #4ea864;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-dark);
+      color: var(--cream);
+      font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(133, 147, 108, 0.14), transparent 45%),
+        radial-gradient(circle at 85% 80%, rgba(224, 200, 135, 0.08), transparent 45%),
+        linear-gradient(180deg, #15231a 0%, #0f1a13 100%);
+    }
+
+    /* Thanh cuộn tinh tế */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #101b14; }
+    ::-webkit-scrollbar-thumb { background: #4c5d42; border-radius: 4px; }
+
+    .mil-panel {
+      background: var(--panel);
+      border: 1px solid rgba(133, 147, 108, 0.45);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(224, 200, 135, 0.12);
+      backdrop-filter: blur(8px);
+    }
+
+    .mil-btn {
+      background: linear-gradient(180deg, #273d2e 0%, #1b2c20 100%);
+      border: 1px solid var(--olive);
+      color: var(--cream);
+      transition: all 0.18s ease;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .mil-btn:hover {
+      border-color: var(--gold);
+      color: var(--gold);
+      transform: translateY(-1px);
+    }
+    .mil-btn:active {
+      transform: translateY(1px);
+    }
+
+    .mil-btn-gold {
+      background: linear-gradient(180deg, #e0c887 0%, #b8984c 100%);
+      border: 1px solid #f4e3b2;
+      color: #15231a;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(224, 200, 135, 0.28);
+      transition: all 0.18s ease;
+    }
+    .mil-btn-gold:hover {
+      filter: brightness(1.07);
+      transform: translateY(-1px);
+    }
+    .mil-btn-gold:active {
+      transform: translateY(1px);
+    }
+
+    .mil-btn-active {
+      background: linear-gradient(180deg, #3c593e 0%, #263b29 100%);
+      border-color: var(--gold);
+      color: var(--gold);
+      box-shadow: 0 0 12px rgba(224, 200, 135, 0.25);
+    }
+
+    /* Ô bàn chơi 2D */
+    .mine-grid {
+      display: grid;
+      gap: 3px;
+      width: 100%;
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 8px;
+      background: #0d1610;
+      border: 2px solid var(--olive);
+      border-radius: 14px;
+      box-shadow: inset 0 4px 16px rgba(0, 0, 0, 0.7), 0 8px 24px rgba(0, 0, 0, 0.45);
+      touch-action: manipulation;
+    }
+
+    .cell-2d {
+      aspect-ratio: 1 / 1;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.1s ease, background 0.15s ease, box-shadow 0.15s ease;
+      font-size: clamp(12px, 3.2vw, 20px);
+    }
+
+    .cell-hidden {
+      background: linear-gradient(145deg, #38503b 0%, #253828 100%);
+      border: 1px solid rgba(133, 147, 108, 0.55);
+      box-shadow: inset 0 2px 2px rgba(234, 232, 213, 0.14), inset 0 -2px 3px rgba(0, 0, 0, 0.4);
+    }
+    .cell-hidden:hover {
+      background: linear-gradient(145deg, #436047 0%, #2d4431 100%);
+      border-color: var(--gold);
+    }
+    .cell-hidden:active {
+      transform: scale(0.93);
+    }
+
+    .cell-revealed {
+      background: #18251c;
+      border: 1px solid rgba(133, 147, 108, 0.22);
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45);
+    }
+
+    .cell-flagged {
+      background: linear-gradient(145deg, #4a3d28 0%, #2e2517 100%);
+      border: 1px solid var(--gold);
+    }
+
+    .cell-mine-hit {
+      background: radial-gradient(circle, #ff5e4d 0%, #9e1f14 100%) !important;
+      border-color: #ffd166 !important;
+      animation: explodePulse 0.45s ease;
+    }
+
+    .cell-mine-safe {
+      background: linear-gradient(145deg, #244a30 0%, #17311f 100%);
+      border: 1px solid #63d471;
+    }
+
+    .num-1 { color: #6ec1e4; }
+    .num-2 { color: #7ed957; }
+    .num-3 { color: #ff6b6b; }
+    .num-4 { color: #c792ea; }
+    .num-5 { color: #ffcb6b; }
+    .num-6 { color: #4fd1c5; }
+    .num-7 { color: #f78c6c; }
+    .num-8 { color: #eae8d5; }
+
+    /* Hiệu ứng rung khi nổ mìn */
+    @keyframes screenShake {
+      0%, 100% { transform: translate(0, 0); }
+      15% { transform: translate(-7px, 4px); }
+      30% { transform: translate(7px, -5px); }
+      45% { transform: translate(-5px, -3px); }
+      60% { transform: translate(5px, 4px); }
+      75% { transform: translate(-3px, 2px); }
+    }
+    .shake-effect {
+      animation: screenShake 0.45s cubic-bezier(.36,.07,.19,.97) both;
+    }
+
+    @keyframes explodePulse {
+      0% { transform: scale(1.25); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes pulseWarning {
+      0%, 100% { color: #ff5e4d; text-shadow: 0 0 8px rgba(255, 94, 77, 0.7); }
+      50% { color: #fff; text-shadow: 0 0 14px rgba(255, 94, 77, 1); }
+    }
+    .timer-danger {
+      animation: pulseWarning 0.7s infinite;
+    }
+
+    /* Điểm mốc phát sáng trên bản đồ Việt Nam */
+    @keyframes markerPulse {
+      0% { transform: scale(1); opacity: 0.9; }
+      70% { transform: scale(2.2); opacity: 0; }
+      100% { transform: scale(2.2); opacity: 0; }
+    }
+    .map-pulse {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: markerPulse 2.2s infinite;
+    }
+
+    /* Khung 3D */
+    #threeContainer {
+      width: 100%;
+      height: 520px;
+      max-height: 68vh;
+      min-height: 360px;
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid var(--gold-dim);
+      background: #0d1610;
+      touch-action: none;
+    }
+
+    #threeContainer canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* Nút gạt chế độ lớn trên di động */
+    .mode-switch-btn {
+      transition: all 0.2s ease;
+    }
+    .mode-switch-btn.active-dig {
+      background: linear-gradient(135deg, #3b5e3e 0%, #254028 100%);
+      border-color: var(--gold);
+      color: var(--gold);
+      box-shadow: 0 0 14px rgba(224, 200, 135, 0.3);
+    }
+    .mode-switch-btn.active-flag {
+      background: linear-gradient(135deg, #7a2c22 0%, #4d1912 100%);
+      border-color: #ff9f89;
+      color: #ffe3dc;
+      box-shadow: 0 0 14px rgba(217, 74, 56, 0.4);
+    }
+  </style>
+</head>
+<body class="pb-8">
+  <!-- HEADER QUÂN ĐỘI -->
+  <header class="sticky top-0 z-40 mil-panel border-b border-[#85936c]/50 px-3 py-2.5 sm:px-5">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- Logo & Tiêu đề -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#2b4531] to-[#132117] border border-[#e0c887] flex items-center justify-center shadow-md shrink-0">
+          <svg viewBox="0 0 64 64" class="w-7 h-7">
+            <circle cx="32" cy="32" r="28" fill="#1e3624" stroke="#e0c887" stroke-width="3"/>
+            <polygon points="32,12 37.9,24.2 51.4,26.1 41.7,35.6 44,49 32,42.6 20,49 22.3,35.6 12.6,26.1 26.1,24.2" fill="#ffd166"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-wide text-[#e0c887] leading-tight">
+            BỘ ĐỘI VIỆT TÌM MÌN
+          </h1>
+          <div class="flex items-center gap-2 text-[11px] text-[#eae8d5]/80">
+            <span>Rà phá Bom mìn Nhân đạo 3D</span>
+            <span id="networkBadge" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#243b2a] border border-[#85936c]/50 text-[10px]">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Trực tuyến
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Các nút công cụ nhanh -->
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <button id="btnHistory" class="mil-btn px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5" title="Hồ sơ Lịch sử & Dẫn chứng">
+          <span>📜</span><span class="hidden sm:inline">Hồ sơ Lịch sử</span>
+        </button>
+        <button id="btnAudio" class="mil-btn px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold" title="Bật/Tắt âm thanh">
+          🔊
+        </button>
+        <button id="btnInstallPWA" class="mil-btn-gold px-2.5 py-1.5 rounded-lg text-xs sm:text-sm flex items-center gap-1" title="Cài đặt ứng dụng lên điện thoại hoặc máy tính">
+          <span>📲</span><span>Cài đặt App (PWA)</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- NỘI DUNG CHÍNH -->
+  <main id="appRoot" class="max-w-7xl mx-auto px-3 sm:px-5 pt-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- CỘT TRÁI: BẢN ĐỒ VIỆT NAM & CHỌN CHIẾN DỊCH (4 cột trên desktop) -->
+    <section class="lg:col-span-4 flex flex-col gap-3">
+      <div class="mil-panel rounded-2xl p-3.5">
+        <div class="flex items-center justify-between mb-2">
+          <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-[#e0c887]">🗺️ Bản đồ Chiến dịch Việt Nam</h2>
+            <p class="text-[11px] text-[#eae8d5]/75">Chọn địa danh lịch sử để bắt đầu nhiệm vụ</p>
+          </div>
+          <span id="progressCount" class="text-xs font-bold px-2 py-1 rounded-lg bg-[#1d3123] border border-[#e0c887]/50 text-[#e0c887]">
+            0/6 Hoàn thành
+          </span>
+        </div>
+
+        <!-- Bản đồ SVG Việt Nam chuẩn chủ quyền -->
+        <div class="relative bg-[#0f1d16] rounded-xl border border-[#85936c]/40 p-2 overflow-hidden">
+          <svg id="vietnamMapSvg" viewBox="0 0 360 520" class="w-full h-auto max-h-[360px] mx-auto select-none">
+            <defs>
+              <linearGradient id="seaGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#102521"/>
+                <stop offset="100%" stop-color="#0b1817"/>
+              </linearGradient>
+              <linearGradient id="landGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#35523b"/>
+                <stop offset="50%" stop-color="#2c4632"/>
+                <stop offset="100%" stop-color="#233a28"/>
+              </linearGradient>
+              <filter id="glowGold" x="-40%" y="-40%" width="180%" height="180%">
+                <feGaussianBlur stdDeviation="2.5" result="blur"/>
+                <feMerge>
+                  <feMergeNode in="blur"/>
+                  <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+              </filter>
+            </defs>
+
+            <!-- Biển Đông -->
+            <rect x="0" y="0" width="360" height="520" rx="10" fill="url(#seaGrad)" />
+            <!-- Lưới kinh vĩ tuyến mờ -->
+            <g stroke="#85936c" stroke-opacity="0.12" stroke-width="0.7">
+              <line x1="0" y1="100" x2="360" y2="100"/><line x1="0" y1="200" x2="360" y2="200"/>
+              <line x1="0" y1="300" x2="360" y2="300"/><line x1="0" y1="400" x2="360" y2="400"/>
+              <line x1="90" y1="0" x2="90" y2="520"/><line x1="180" y1="0" x2="180" y2="520"/>
+              <line x1="270" y1="0" x2="270" y2="520"/>
+            </g>
+
+            <!-- Hình chữ S Việt Nam sắc nét -->
+            <path d="M 118 28 L 146 22 L 168 35 L 188 46 L 196 64 L 184 82 L 176 98 L 160 112 L 154 128 L 168 152 L 182 178 L 198 206 L 214 232 L 228 260 L 236 292 L 232 325 L 220 356 L 204 382 L 182 406 L 160 426 L 142 448 L 128 476 L 116 484 L 108 466 L 118 442 L 106 426 L 114 408 L 136 394 L 154 374 L 168 350 L 176 322 L 172 292 L 164 260 L 152 228 L 136 196 L 122 162 L 114 134 L 96 116 L 82 96 L 76 72 L 92 52 Z"
+                  fill="url(#landGrad)" stroke="#e0c887" stroke-width="1.8" stroke-linejoin="round" />
+
+            <!-- Đảo Phú Quốc -->
+            <ellipse cx="94" cy="436" rx="5" ry="9" fill="#2c4632" stroke="#e0c887" stroke-width="1"/>
+            <!-- Đảo Côn Đảo -->
+            <circle cx="164" cy="462" r="3" fill="#2c4632" stroke="#e0c887" stroke-width="0.9"/>
+
+            <!-- Quần đảo Hoàng Sa (Việt Nam) -->
+            <g id="hoangSa">
+              <rect x="248" y="198" width="88" height="44" rx="6" fill="rgba(224,200,135,0.06)" stroke="#e0c887" stroke-dasharray="3,3" stroke-width="0.9"/>
+              <circle cx="272" cy="215" r="2.2" fill="#e0c887"/>
+              <circle cx="286" cy="211" r="2.5" fill="#e0c887"/>
+              <circle cx="298" cy="220" r="2" fill="#e0c887"/>
+              <circle cx="280" cy="224" r="1.8" fill="#e0c887"/>
+              <text x="292" y="236" text-anchor="middle" fill="#e0c887" font-size="8.5" font-weight="700">QĐ. HOÀNG SA</text>
+              <text x="292" y="246" text-anchor="middle" fill="#eae8d5" fill-opacity="0.7" font-size="7">(Việt Nam)</text>
+            </g>
+
+            <!-- Quần đảo Trường Sa (Việt Nam) -->
+            <g id="truongSa">
+              <rect x="242" y="346" width="96" height="58" rx="6" fill="rgba(224,200,135,0.06)" stroke="#e0c887" stroke-dasharray="3,3" stroke-width="0.9"/>
+              <circle cx="268" cy="364" r="2.2" fill="#e0c887"/>
+              <circle cx="288" cy="360" r="2.5" fill="#e0c887"/>
+              <circle cx="305" cy="370" r="2" fill="#e0c887"/>
+              <circle cx="278" cy="378" r="2.2" fill="#e0c887"/>
+              <circle cx="296" cy="382" r="1.8" fill="#e0c887"/>
+              <text x="290" y="396" text-anchor="middle" fill="#e0c887" font-size="8.5" font-weight="700">QĐ. TRƯỜNG SA</text>
+              <text x="290" y="406" text-anchor="middle" fill="#eae8d5" fill-opacity="0.7" font-size="7">(Việt Nam)</text>
+            </g>
+
+            <!-- Chữ Biển Đông -->
+            <text x="275" y="295" text-anchor="middle" fill="#85936c" fill-opacity="0.5" font-size="11" font-weight="700" letter-spacing="2">BIỂN ĐÔNG</text>
+
+            <!-- Nhóm điểm mốc chiến dịch (Render bằng JS) -->
+            <g id="mapMarkersGroup"></g>
+          </svg>
+        </div>
+
+        <!-- Danh sách 6 chiến dịch gọn gàng -->
+        <div id="campaignList" class="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1.5 max-h-[260px] overflow-y-auto pr-1">
+          <!-- Render bằng JS -->
+        </div>
+      </div>
+
+      <!-- Thẻ thông tin dẫn chứng nhanh của chiến dịch đang chọn -->
+      <div class="mil-panel rounded-2xl p-3.5 text-xs space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-[#e0c887] uppercase tracking-wider">📌 Hồ sơ Địa danh đang chọn</span>
+          <span id="infoTerrainBadge" class="px-2 py-0.5 rounded bg-[#233829] text-[#eae8d5]/90 text-[10px]"></span>
+        </div>
+        <h3 id="infoTitle" class="text-sm font-extrabold text-white"></h3>
+        <p id="infoDesc" class="text-[#eae8d5]/85 leading-relaxed"></p>
+        <p class="text-[11px] text-[#e0c887]/90 italic">Nguồn: <span id="infoSource"></span></p>
+      </div>
+    </section>
+
+    <!-- CỘT PHẢI: KHU VỰC CHƠI 2D / 3D & BỘ ĐIỀU KHIỂN (8 cột trên desktop) -->
+    <section class="lg:col-span-8 flex flex-col gap-3">
+
+      <!-- THANH THÔNG SỐ & CÀI ĐẶT THỜI GIAN -->
+      <div class="mil-panel rounded-2xl p-3 sm:p-4 space-y-3">
+        <!-- Hàng 1: Đồng hồ, Mìn còn lại, Chuyển 2D/3D, Tạm dừng, Chơi lại -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Số mìn còn lại -->
+            <div class="px-3 py-1.5 rounded-xl bg-[#0f1a13] border border-[#85936c]/60 flex items-center gap-2">
+              <span class="text-base">💣</span>
+              <div>
+                <div class="text-[10px] uppercase text-[#eae8d5]/65 leading-none">Mìn còn</div>
+                <div id="mineCounter" class="text-lg font-extrabold text-[#e0c887] leading-tight">10</div>
+              </div>
+            </div>
+            <!-- Đồng hồ -->
+            <div class="px-3 py-1.5 rounded-xl bg-[#0f1a13] border border-[#85936c]/60 flex items-center gap-2">
+              <span class="text-base">⏱️</span>
+              <div>
+                <div id="timerModeLabel" class="text-[10px] uppercase text-[#eae8d5]/65 leading-none">Đếm ngược</div>
+                <div id="timerDisplay" class="text-lg font-extrabold text-[#eae8d5] leading-tight font-mono">03:00</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Nút hành động chính -->
+          <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            <button id="btnToggleView" class="mil-btn-gold px-3 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-1.5">
+              <span>🌐</span><span id="btnToggleViewText">Lên 3D Chân thực</span>
+            </button>
+            <button id="btnPause" class="mil-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold" title="Tạm dừng (Phím P)">
+              ⏸️ <span class="hidden sm:inline">Tạm dừng</span>
+            </button>
+            <button id="btnRestart" class="mil-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold" title="Chơi lại nhiệm vụ">
+              🔄 <span class="hidden sm:inline">Làm lại</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Hàng 2: Bộ cài đặt thời gian & Tùy chọn tự động lên 3D -->
+        <div class="pt-2 border-t border-[#85936c]/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[#e0c887] font-semibold">⏳ Chế độ giờ:</span>
+            <button id="modeCountdown" class="mil-btn mil-btn-active px-2 py-1 rounded-lg">Đếm ngược</button>
+            <button id="modeStopwatch" class="mil-btn px-2 py-1 rounded-lg">Bấm giờ</button>
+
+            <div id="countdownPresets" class="flex flex-wrap items-center gap-1 ml-1">
+              <button class="preset-time mil-btn px-2 py-1 rounded-lg" data-sec="60">60s</button>
+              <button class="preset-time mil-btn px-2 py-1 rounded-lg" data-sec="120">120s</button>
+              <button class="preset-time mil-btn px-2 py-1 rounded-lg" data-sec="180">180s</button>
+              <button class="preset-time mil-btn px-2 py-1 rounded-lg" data-sec="300">300s</button>
+              <div class="flex items-center gap-1 bg-[#0f1a13] border border-[#85936c]/50 rounded-lg px-1.5 py-0.5">
+                <input id="customTimeInput" type="number" min="30" max="999" value="180" class="w-12 bg-transparent text-[#e0c887] font-bold text-center outline-none" title="Nhập số giây tùy chỉnh (30-999)"/>
+                <button id="btnApplyCustomTime" class="text-[11px] px-1.5 py-0.5 rounded bg-[#2a4231] hover:bg-[#3a5943] text-[#eae8d5]">Đặt</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tự động lên 3D -->
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-[11px] sm:text-xs text-[#eae8d5]/90">
+            <input id="chkAuto3D" type="checkbox" checked class="accent-[#e0c887] w-4 h-4 rounded" />
+            <span>Tự động lên 3D khi tìm thấy mìn / xong bàn</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- THANH GẠT CHẾ ĐỘ CẢM ỨNG LỚN (ĐÀO / CẮM CỜ) -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="btnModeDig" class="mode-switch-btn active-dig mil-panel rounded-xl py-2.5 px-3 flex items-center justify-center gap-2 font-bold text-sm sm:text-base border-2">
+          <span class="text-xl">⛏️</span>
+          <div class="text-left leading-tight">
+            <div>Đào / Mở ô</div>
+            <div class="text-[10px] font-normal opacity-75">Chạm / Chuột trái</div>
+          </div>
+        </button>
+        <button id="btnModeFlag" class="mode-switch-btn mil-panel rounded-xl py-2.5 px-3 flex items-center justify-center gap-2 font-bold text-sm sm:text-base border-2 border-[#85936c]/50">
+          <span class="text-xl">🚩</span>
+          <div class="text-left leading-tight">
+            <div>Cắm cờ báo mìn</div>
+            <div class="text-[10px] font-normal opacity-75">Giữ 0.4s / Chuột phải / Phím F</div>
+          </div>
+        </button>
+      </div>
+
+      <!-- KHUNG BÀN CHƠI 2D & 3D -->
+      <div class="mil-panel rounded-2xl p-3 sm:p-4 relative">
+        <!-- Trạng thái nhiệm vụ -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 text-xs">
+          <div id="missionStatusText" class="font-semibold text-[#e0c887]">
+            Sẵn sàng rà phá tại Điện Biên Phủ (8×8 • 10 mìn)
+          </div>
+          <div class="text-[11px] text-[#eae8d5]/70">
+            Phím tắt: <kbd class="px-1 bg-[#0f1a13] rounded border border-[#85936c]/40">F</kbd> Cờ •
+            <kbd class="px-1 bg-[#0f1a13] rounded border border-[#85936c]/40">3</kbd> 2D/3D •
+            <kbd class="px-1 bg-[#0f1a13] rounded border border-[#85936c]/40">P</kbd> Tạm dừng
+          </div>
+        </div>
+
+        <!-- Bàn chơi 2D -->
+        <div id="view2D" class="w-full flex flex-col items-center justify-center">
+          <div id="mineGrid2D" class="mine-grid"></div>
+        </div>
+
+        <!-- Bàn chơi 3D Chân thực (Three.js) -->
+        <div id="view3D" class="hidden w-full">
+          <div id="threeContainer">
+            <!-- Thanh điều khiển góc nhìn 3D nổi -->
+            <div class="absolute top-2.5 left-2.5 right-2.5 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+              <div class="pointer-events-auto px-2.5 py-1 rounded-lg bg-[#15231a]/85 border border-[#e0c887]/50 text-[11px] text-[#eae8d5]">
+                <span class="text-[#e0c887] font-bold">Chế độ 3D Chân thực:</span> Chạm ô để rà phá • Kéo để xoay 360° • Cuộn/Chụm để thu phóng
+              </div>
+              <div class="pointer-events-auto flex items-center gap-1.5">
+                <button id="btnResetCam3D" class="mil-btn px-2.5 py-1 rounded-lg text-xs">🎯 Đặt lại góc nhìn</button>
+                <button id="btnBack2D" class="mil-btn px-2.5 py-1 rounded-lg text-xs">🗺️ Về lưới 2D</button>
+              </div>
+            </div>
+            <!-- Nhãn thông báo nghiệm thu 3D -->
+            <div id="banner3DVictory" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-10 px-4 py-2 rounded-xl bg-[#15231a]/90 border border-[#e0c887] text-center shadow-xl">
+              <div class="text-sm font-extrabold text-[#e0c887]">⭐ NGHIỆM THU BÃI MÌN 3D THÀNH CÔNG ⭐</div>
+              <div class="text-[11px] text-[#eae8d5]">Đất sạch đã được trả lại cho hòa bình!</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lớp phủ Tạm dừng -->
+        <div id="pauseOverlay" class="hidden absolute inset-0 z-20 rounded-2xl bg-[#0e1812]/95 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+          <div class="text-4xl mb-2">⏸️</div>
+          <h3 class="text-xl font-extrabold text-[#e0c887] mb-1">NHIỆM VỤ ĐANG TẠM DỪNG</h3>
+          <p class="text-xs text-[#eae8d5]/80 mb-4">Bàn chơi đã được bảo mật. Nhấn Tiếp tục hoặc phím P để trở lại.</p>
+          <button id="btnResume" class="mil-btn-gold px-6 py-2.5 rounded-xl text-sm">▶️ Tiếp tục nhiệm vụ</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL KẾT QUẢ CHIẾN THẮNG / THẤT BẠI & DẪN CHỨNG LỊCH SỬ -->
+  <div id="resultModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="mil-panel rounded-2xl max-w-lg w-full p-5 border-2 border-[#e0c887] space-y-3.5 shadow-2xl">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div id="resBadge" class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase mb-1"></div>
+          <h3 id="resTitle" class="text-xl font-extrabold text-[#e0c887]"></h3>
+        </div>
+        <button id="btnCloseResult" class="text-[#eae8d5]/70 hover:text-white text-xl leading-none px-2">✕</button>
+      </div>
+
+      <p id="resMessage" class="text-sm text-[#eae8d5]/90"></p>
+
+      <!-- Khung dẫn chứng lịch sử -->
+      <div class="bg-[#0e1912] border border-[#85936c]/50 rounded-xl p-3.5 space-y-1.5">
+        <div class="text-xs font-bold uppercase text-[#e0c887]">📜 Dẫn chứng Lịch sử Việt Nam</div>
+        <p id="resHistory" class="text-xs text-[#eae8d5]/90 leading-relaxed"></p>
+        <p class="text-[11px] text-[#e0c887]/85 italic">Nguồn dẫn chứng: <span id="resSource"></span></p>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+        <button id="btnResView3D" class="mil-btn px-3.5 py-2 rounded-xl text-xs font-bold">🌐 Xem Nghiệm thu 3D</button>
+        <button id="btnResRetry" class="mil-btn px-3.5 py-2 rounded-xl text-xs font-bold">🔄 Chơi lại</button>
+        <button id="btnResNext" class="mil-btn-gold px-4 py-2 rounded-xl text-xs">➡️ Chiến dịch tiếp theo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL HỒ SƠ LỊCH SỬ & DẪN CHỨNG -->
+  <div id="historyModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="mil-panel rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col border-2 border-[#e0c887] shadow-2xl">
+      <div class="p-4 border-b border-[#85936c]/40 flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-extrabold text-[#e0c887]">📜 HỒ SƠ LỊCH SỬ & DẪN CHỨNG VIỆT NAM</h3>
+          <p class="text-xs text-[#eae8d5]/75">6 chiến dịch rà phá bom mìn nhân đạo & mở đường lịch sử</p>
+        </div>
+        <button id="btnCloseHistory" class="text-[#eae8d5]/70 hover:text-white text-xl px-2">✕</button>
+      </div>
+      <div id="historyListContent" class="p-4 overflow-y-auto space-y-3">
+        <!-- Render bằng JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL HƯỚNG DẪN CÀI ĐẶT PWA -->
+  <div id="pwaModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="mil-panel rounded-2xl max-w-md w-full p-5 border-2 border-[#e0c887] space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-[#e0c887]">📲 Cài đặt Ứng dụng (PWA)</h3>
+        <button id="btnClosePwa" class="text-[#eae8d5]/70 hover:text-white text-xl px-2">✕</button>
+      </div>
+      <p class="text-xs text-[#eae8d5]/90 leading-relaxed">
+        Cài đặt <strong>Bộ đội Việt tìm mìn</strong> lên màn hình chính để chơi toàn màn hình mượt mà như ứng dụng gốc trên điện thoại và máy tính:
+      </p>
+      <ul class="text-xs text-[#eae8d5]/85 space-y-2 bg-[#0e1912] p-3 rounded-xl border border-[#85936c]/40">
+        <li><strong>🤖 Android (Chrome):</strong> Nhấn nút <em>"Cài đặt ngay"</em> bên dưới hoặc chạm biểu tượng <strong>⋮</strong> &rarr; <em>"Cài đặt ứng dụng" / "Thêm vào màn hình chính"</em>.</li>
+        <li><strong>🍎 iPhone / iPad (Safari):</strong> Chạm biểu tượng <strong>Chia sẻ (Share)</strong> ở thanh dưới &rarr; chọn <em>"Thêm vào MH chính" (Add to Home Screen)</em>.</li>
+        <li><strong>💻 Máy tính (Chrome / Edge):</strong> Nhấn biểu tượng cài đặt ở cuối thanh địa chỉ.</li>
+      </ul>
+      <div class="flex items-center justify-end gap-2">
+        <button id="btnTriggerInstall" class="hidden mil-btn-gold px-4 py-2 rounded-xl text-xs">⚡ Cài đặt ngay</button>
+        <button id="btnClosePwaOk" class="mil-btn px-4 py-2 rounded-xl text-xs">Đã hiểu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- THÔNG BÁO TOAST NHẸ -->
+  <div id="toastBox" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300">
+    <div id="toastMsg" class="px-4 py-2 rounded-xl bg-[#15231a]/95 border border-[#e0c887] text-xs font-semibold text-[#eae8d5] shadow-xl"></div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. DỮ LIỆU 6 CHIẾN DỊCH LỊCH SỬ VIỆT NAM & CẤU HÌNH ĐỊA HÌNH 3D
+    ========================================================================= */
+    const CAMPAIGNS = [
+      {
+        id: 'dien-bien-phu',
+        name: 'Điện Biên Phủ',
+        period: '1954 • Tây Bắc',
+        rows: 8, cols: 8, mines: 10, defaultTime: 180,
+        mapX: 98, mapY: 66,
+        terrainName: 'Đồi đất đỏ Mường Thanh & hào công sự',
+        history: "Chiến thắng Điện Biên Phủ (7/5/1954) kết thúc 56 ngày đêm 'khoét núi, ngủ hầm', tôn vinh Bộ đội Công binh mở đường kéo pháo và rà phá vật cản.",
+        source: 'Bảo tàng Chiến thắng Lịch sử Điện Biên Phủ',
+        theme3D: {
+          skyTop: 0x263c35, skyBottom: 0x6e5c45, fog: 0x3b3d30, fogDensity: 0.018,
+          soilColor: '#8a4b32', grassColor: '#4c6638', revealedColor: '#5e3824',
+          propType: 'trench'
+        }
+      },
+      {
+        id: 'vi-xuyen',
+        name: 'Vị Xuyên - Hà Giang',
+        period: '1979–1989 • Đông Bắc',
+        rows: 9, cols: 9, mines: 13, defaultTime: 210,
+        mapX: 138, mapY: 36,
+        terrainName: 'Núi đá vôi & sương mù biên cương',
+        history: 'Công tác rà phá bom mìn quy mô lớn sau chiến tranh biên giới phía Bắc nhằm quy tập hài cốt liệt sĩ và hồi sinh đất canh tác.',
+        source: 'Quân khu 2 & Bộ Tư lệnh Công binh Việt Nam',
+        theme3D: {
+          skyTop: 0x1e2e2c, skyBottom: 0x6b7d78, fog: 0x4f615d, fogDensity: 0.025,
+          soilColor: '#5c635e', grassColor: '#3b5740', revealedColor: '#3f4541',
+          propType: 'limestone'
+        }
+      },
+      {
+        id: 'truong-son',
+        name: 'Đường Trường Sơn',
+        period: '1959–1975 • Bắc Trung Bộ',
+        rows: 10, cols: 10, mines: 16, defaultTime: 240,
+        mapX: 152, mapY: 164,
+        terrainName: 'Rừng già Trường Sơn & đường đất đỏ',
+        history: 'Tuyến chi viện chiến lược gần 20.000 km (thành lập 19/5/1959 - Đoàn 559), nơi bộ đội công binh và thanh niên xung phong ngày đêm phá bom từ trường, bom nổ chậm.',
+        source: 'Bảo tàng Đường Hồ Chí Minh',
+        theme3D: {
+          skyTop: 0x173024, skyBottom: 0x456347, fog: 0x243b2c, fogDensity: 0.02,
+          soilColor: '#7a442a', grassColor: '#2d522c', revealedColor: '#522f1d',
+          propType: 'jungle'
+        }
+      },
+      {
+        id: 'ben-hai',
+        name: 'Sông Bến Hải & Cầu Hiền Lương',
+        period: '1954–1975 • Quảng Trị',
+        rows: 10, cols: 10, mines: 18, defaultTime: 240,
+        mapX: 176, mapY: 196,
+        terrainName: 'Đất cát ven sông & đồng cỏ xanh',
+        history: 'Quảng Trị là tỉnh chịu mật độ bom mìn tồn sót sau chiến tranh cao nhất Việt Nam (từng lên tới hơn 80% diện tích đất bị ô nhiễm); công tác rà phá nhân đạo đã giải phóng hàng chục nghìn héc-ta đất sạch.',
+        source: 'Trung tâm Hành động Bom mìn Quốc gia Việt Nam (VNMAC)',
+        theme3D: {
+          skyTop: 0x20404a, skyBottom: 0x7da196, fog: 0x3b5954, fogDensity: 0.015,
+          soilColor: '#a8966f', grassColor: '#4c7a44', revealedColor: '#786a4c',
+          propType: 'river'
+        }
+      },
+      {
+        id: 'thanh-co-quang-tri',
+        name: 'Thành cổ Quảng Trị',
+        period: '1972 • Trung Bộ',
+        rows: 11, cols: 11, mines: 22, defaultTime: 270,
+        mapX: 188, mapY: 214,
+        terrainName: 'Tường gạch cổ rêu phong & cỏ xanh hòa bình',
+        history: '81 ngày đêm kiên cường mùa hè 1972 (28/6 - 16/9/1972) và nỗ lực làm sạch vật liệu nổ tồn sót vì hòa bình sau năm 1975.',
+        source: 'Di tích Quốc gia đặc biệt Thành cổ Quảng Trị',
+        theme3D: {
+          skyTop: 0x1f362d, skyBottom: 0x6b7c62, fog: 0x324236, fogDensity: 0.017,
+          soilColor: '#784839', grassColor: '#41693c', revealedColor: '#52342a',
+          propType: 'citadel'
+        }
+      },
+      {
+        id: 'cu-chi',
+        name: 'Địa đạo Củ Chi',
+        period: 'TP. Hồ Chí Minh • Nam Bộ',
+        rows: 12, cols: 12, mines: 26, defaultTime: 300,
+        mapX: 162, mapY: 398,
+        terrainName: 'Đất xám rừng cao su & cửa hầm địa đạo',
+        history: "'Đất thép thành đồng' với hệ thống địa đạo hơn 200 km cùng công cuộc rà phá bom mìn trả lại đất nông nghiệp xanh tươi sau ngày 30/4/1975.",
+        source: 'Khu Di tích Lịch sử Địa đạo Củ Chi',
+        theme3D: {
+          skyTop: 0x1e3828, skyBottom: 0x5c7552, fog: 0x2b402e, fogDensity: 0.019,
+          soilColor: '#696559', grassColor: '#3a5c32', revealedColor: '#47443c',
+          propType: 'tunnel'
+        }
+      }
+    ];
+
+    /* =========================================================================
+       2. HỆ THỐNG ÂM THANH WEB AUDIO API
+    ========================================================================= */
+    class AudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+      }
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+      playTone(freq, duration, type = 'sine', vol = 0.15, slideTo = null) {
+        if (!this.enabled) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, this.ctx.currentTime + duration);
+          }
+          gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(this.ctx.currentTime + duration);
+        } catch (e) {}
+      }
+      playDig(adjacentMines = 0) {
+        // Tiếng xẻng xúc đất + tiếng máy dò mìn bíp theo số mìn lân cận
+        this.playTone(150, 0.08, 'triangle', 0.14, 70);
+        const beepFreq = 520 + adjacentMines * 115;
+        setTimeout(() => this.playTone(beepFreq, 0.09, 'sine', 0.1), 45);
+      }
+      playFlag() {
+        this.playTone(420, 0.07, 'square', 0.08, 660);
+      }
+      playWarning() {
+        this.playTone(880, 0.09, 'sine', 0.08);
+      }
+      playExplosion() {
+        if (!this.enabled) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
+          // Tiếng nổ trầm
+          this.playTone(110, 0.55, 'sawtooth', 0.25, 28);
+          const bufferSize = this.ctx.sampleRate * 0.45;
+          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+          }
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 420;
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.32, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.45);
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          noise.start();
+        } catch (e) {}
+      }
+      playVictory() {
+        // Giai điệu khải hoàn ngắn
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          setTimeout(() => this.playTone(n, 0.28, 'triangle', 0.16), idx * 130);
+        });
+      }
+    }
+
+    const audio = new AudioEngine();
+
+    /* =========================================================================
+       3. QUẢN LÝ LƯU TRỮ TIẾN ĐỘ (LOCALSTORAGE)
+    ========================================================================= */
+    const STORAGE_KEY = 'bo_doi_viet_tim_min_v2';
+    function loadProgress() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { completed: {}, bestTimes: {} };
+    }
+    function saveProgress(data) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch (e) {}
+    }
+    let progressData = loadProgress();
+
+    /* =========================================================================
+       4. PWA MANIFEST ĐỘNG & CÀI ĐẶT ỨNG DỤNG
+    ========================================================================= */
+    let deferredInstallPrompt = null;
+    function setupPWA() {
+      // Tạo icon SVG ngôi sao vàng trên nền xanh quân đội
+      const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+        <rect width="512" height="512" rx="96" fill="#15231a"/>
+        <circle cx="256" cy="256" r="200" fill="#1e3624" stroke="#e0c887" stroke-width="18"/>
+        <polygon points="256,96 303,194 411,209 333,285 352,392 256,341 160,392 179,285 101,209 209,194" fill="#ffd166"/>
+      </svg>`;
+      const iconUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgIcon)));
+
+      const manifest = {
+        name: 'Bộ đội Việt tìm mìn — Rà phá Bom mìn 3D',
+        short_name: 'Tìm mìn VN',
+        description: 'Trò chơi rà phá bom mìn nhân đạo 2D & 3D gắn với lịch sử Việt Nam.',
+        start_url: '.',
+        display: 'standalone',
+        background_color: '#15231a',
+        theme_color: '#15231a',
+        icons: [
+          { src: iconUrl, sizes: '192x192', type: 'image/svg+xml' },
+          { src: iconUrl, sizes: '512x512', type: 'image/svg+xml' }
+        ]
+      };
+
+      const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+      const manifestURL = URL.createObjectURL(blob);
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = manifestURL;
+      document.head.appendChild(link);
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        document.getElementById('btnTriggerInstall').classList.remove('hidden');
+      });
+
+      const updateNetworkStatus = () => {
+        const badge = document.getElementById('networkBadge');
+        if (navigator.onLine) {
+          badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Trực tuyến';
+        } else {
+          badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Ngoại tuyến';
+        }
+      };
+      window.addEventListener('online', updateNetworkStatus);
+      window.addEventListener('offline', updateNetworkStatus);
+      updateNetworkStatus();
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      document.getElementById('toastMsg').textContent = msg;
+      box.classList.remove('opacity-0');
+      clearTimeout(box._t);
+      box._t = setTimeout(() => box.classList.add('opacity-0'), 2400);
+    }
+
+    function vibrateDevice(pattern) {
+      if (navigator.vibrate) {
+        try { navigator.vibrate(pattern); } catch (e) {}
+      }
+    }
+
+    /* =========================================================================
+       5. TRẠNG THÁI & LOGIC TRÒ CHƠI DÒ MÌN
+    ========================================================================= */
+    const state = {
+      campaignIdx: 0,
+      rows: 8,
+      cols: 8,
+      totalMines: 10,
+      board: [], // { mine, revealed, flagged, count }
+      firstClick: true,
+      gameOver: false,
+      victory: false,
+      paused: false,
+      inputMode: 'dig', // 'dig' | 'flag'
+      viewMode: '2d',   // '2d' | '3d'
+      auto3DTriggered: false,
+      timerMode: 'countdown', // 'countdown' | 'stopwatch'
+      customCountdownSec: 180,
+      timeLeft: 180,
+      elapsed: 0,
+      timerInterval: null
+    };
+
+    function getCurrentCampaign() {
+      return CAMPAIGNS[state.campaignIdx];
+    }
+
+    function initGame(campaignIdx = state.campaignIdx, keepCustomTime = false) {
+      state.campaignIdx = campaignIdx;
+      const camp = getCurrentCampaign();
+      state.rows = camp.rows;
+      state.cols = camp.cols;
+      state.totalMines = camp.mines;
+      state.firstClick = true;
+      state.gameOver = false;
+      state.victory = false;
+      state.paused = false;
+      state.auto3DTriggered = false;
+
+      if (!keepCustomTime) {
+        state.customCountdownSec = camp.defaultTime;
+        document.getElementById('customTimeInput').value = camp.defaultTime;
+      }
+      state.timeLeft = state.customCountdownSec;
+      state.elapsed = 0;
+      stopTimer();
+
+      state.board = [];
+      for (let r = 0; r < state.rows; r++) {
+        const row = [];
+        for (let c = 0; c < state.cols; c++) {
+          row.push({ mine: false, revealed: false, flagged: false, count: 0 });
+        }
+        state.board.push(row);
+      }
+
+      document.getElementById('pauseOverlay').classList.add('hidden');
+      document.getElementById('banner3DVictory').classList.add('hidden');
+      updateCampaignUI();
+      updateCountersUI();
+      renderBoard2D();
+
+      // Cập nhật cảnh 3D nếu đang khởi tạo
+      if (scene3D) {
+        scene3D.buildCampaignScene(camp, state);
+      }
+    }
+
+    function placeMines(safeR, safeC) {
+      let placed = 0;
+      while (placed < state.totalMines) {
+        const r = Math.floor(Math.random() * state.rows);
+        const c = Math.floor(Math.random() * state.cols);
+        // Đảm bảo ô đầu tiên và vùng 3x3 quanh nó an toàn
+        if (Math.abs(r - safeR) <= 1 && Math.abs(c - safeC) <= 1) continue;
+        if (!state.board[r][c].mine) {
+          state.board[r][c].mine = true;
+          placed++;
+        }
+      }
+      for (let r = 0; r < state.rows; r++) {
+        for (let c = 0; c < state.cols; c++) {
+          if (state.board[r][c].mine) continue;
+          let cnt = 0;
+          forNeighbors(r, c, (nr, nc) => {
+            if (state.board[nr][nc].mine) cnt++;
+          });
+          state.board[r][c].count = cnt;
+        }
+      }
+    }
+
+    function forNeighbors(r, c, fn) {
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < state.rows && nc >= 0 && nc < state.cols) {
+            fn(nr, nc);
+          }
+        }
+      }
+    }
+
+    function startTimer() {
+      if (state.timerInterval) return;
+      state.timerInterval = setInterval(() => {
+        if (state.paused || state.gameOver) return;
+        if (state.timerMode === 'countdown') {
+          state.timeLeft--;
+          if (state.timeLeft <= 15 && state.timeLeft > 0) {
+            audio.playWarning();
+          }
+          if (state.timeLeft <= 0) {
+            state.timeLeft = 0;
+            updateCountersUI();
+            handleLoss(true);
+            return;
+          }
+        } else {
+          state.elapsed++;
+        }
+        updateCountersUI();
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (state.timerInterval) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+      }
+    }
+
+    function handleCellAction(r, c, forceFlag = false) {
+      if (state.gameOver || state.paused) return;
+      const cell = state.board[r][c];
+      const isFlagAction = forceFlag || state.inputMode === 'flag';
+
+      if (isFlagAction) {
+        if (cell.revealed) return;
+        cell.flagged = !cell.flagged;
+        audio.playFlag();
+        vibrateDevice(25);
+        updateCountersUI();
+        renderBoard2D();
+        if (scene3D) scene3D.syncBoard(state, r, c);
+
+        // Tự động lên 3D khi cắm cờ tìm thấy mìn đầu tiên (nếu bật)
+        const auto3D = document.getElementById('chkAuto3D').checked;
+        if (cell.flagged && auto3D && !state.auto3DTriggered && state.viewMode === '2d') {
+          state.auto3DTriggered = true;
+          showToast('🌐 Đã đánh dấu mìn! Chuyển sang Chế độ 3D Chân thực...');
+          setTimeout(() => setViewMode('3d'), 450);
+        }
+        return;
+      }
+
+      // Hành động Đào / Mở ô
+      if (cell.flagged) return;
+      if (cell.revealed) {
+        // Chord nếu ô đã mở
+        chordCell(r, c);
+        return;
+      }
+
+      if (state.firstClick) {
+        state.firstClick = false;
+        placeMines(r, c);
+        startTimer();
+      }
+
+      if (cell.mine) {
+        cell.revealed = true;
+        handleLoss(false, r, c);
+        return;
+      }
+
+      revealFlood(r, c);
+      audio.playDig(cell.count);
+      vibrateDevice(15);
+      renderBoard2D();
+      if (scene3D) scene3D.syncBoard(state, r, c);
+      checkVictory();
+    }
+
+    function revealFlood(startR, startC) {
+      const queue = [[startR, startC]];
+      while (queue.length > 0) {
+        const [r, c] = queue.shift();
+        const cell = state.board[r][c];
+        if (cell.revealed || cell.flagged) continue;
+        cell.revealed = true;
+        if (cell.count === 0) {
+          forNeighbors(r, c, (nr, nc) => {
+            if (!state.board[nr][nc].revealed && !state.board[nr][nc].mine) {
+              queue.push([nr, nc]);
+            }
+          });
+        }
+      }
+    }
+
+    function chordCell(r, c) {
+      const cell = state.board[r][c];
+      if (!cell.revealed || cell.count === 0) return;
+      let flagCount = 0;
+      forNeighbors(r, c, (nr, nc) => {
+        if (state.board[nr][nc].flagged) flagCount++;
+      });
+      if (flagCount !== cell.count) return;
+
+      let hitMine = null;
+      forNeighbors(r, c, (nr, nc) => {
+        const n = state.board[nr][nc];
+        if (!n.revealed && !n.flagged) {
+          if (n.mine) {
+            n.revealed = true;
+            hitMine = [nr, nc];
+          } else {
+            revealFlood(nr, nc);
+          }
+        }
+      });
+
+      if (hitMine) {
+        handleLoss(false, hitMine[0], hitMine[1]);
+      } else {
+        audio.playDig(cell.count);
+        renderBoard2D();
+        if (scene3D) scene3D.syncBoard(state, r, c);
+        checkVictory();
+      }
+    }
+
+    function checkVictory() {
+      let safeRevealed = 0;
+      const totalSafe = state.rows * state.cols - state.totalMines;
+      for (let r = 0; r < state.rows; r++) {
+        for (let c = 0; c < state.cols; c++) {
+          if (state.board[r][c].revealed && !state.board[r][c].mine) safeRevealed++;
+        }
+      }
+      if (safeRevealed === totalSafe) {
+        state.gameOver = true;
+        state.victory = true;
+        stopTimer();
+
+        // Tự động cắm cờ các mìn còn lại
+        for (let r = 0; r < state.rows; r++) {
+          for (let c = 0; c < state.cols; c++) {
+            if (state.board[r][c].mine) state.board[r][c].flagged = true;
+          }
+        }
+
+        audio.playVictory();
+        vibrateDevice([40, 40, 80]);
+
+        // Lưu tiến độ & kỷ lục
+        const camp = getCurrentCampaign();
+        progressData.completed[camp.id] = true;
+        const usedTime = state.timerMode === 'countdown'
+          ? (state.customCountdownSec - state.timeLeft)
+          : state.elapsed;
+        if (!progressData.bestTimes[camp.id] || usedTime < progressData.bestTimes[camp.id]) {
+          progressData.bestTimes[camp.id] = usedTime;
+        }
+        saveProgress(progressData);
+
+        renderVietnamMap();
+        renderCampaignList();
+        updateCountersUI();
+        renderBoard2D();
+
+        // Chuyển lên 3D Chân thực nghiệm thu nếu bật Auto 3D hoặc đang ở 3D
+        const auto3D = document.getElementById('chkAuto3D').checked;
+        if (auto3D || state.viewMode === '3d') {
+          setViewMode('3d');
+          if (scene3D) {
+            scene3D.syncBoard(state);
+            scene3D.triggerVictoryShow();
+          }
+          document.getElementById('banner3DVictory').classList.remove('hidden');
+          setTimeout(() => showResultModal(true, usedTime), 1800);
+        } else {
+          showResultModal(true, usedTime);
+        }
+      }
+    }
+
+    function handleLoss(isTimeout, hitR = -1, hitC = -1) {
+      state.gameOver = true;
+      state.victory = false;
+      stopTimer();
+
+      for (let r = 0; r < state.rows; r++) {
+        for (let c = 0; c < state.cols; c++) {
+          if (state.board[r][c].mine) state.board[r][c].revealed = true;
+        }
+      }
+
+      audio.playExplosion();
+      vibrateDevice([120, 50, 180]);
+      const appRoot = document.getElementById('appRoot');
+      appRoot.classList.remove('shake-effect');
+      void appRoot.offsetWidth;
+      appRoot.classList.add('shake-effect');
+
+      renderBoard2D(hitR, hitC);
+      if (scene3D) scene3D.syncBoard(state, hitR, hitC, true);
+
+      setTimeout(() => showResultModal(false, 0, isTimeout), 700);
+    }
+
+    /* =========================================================================
+       6. RENDER GIAO DIỆN 2D, BẢN ĐỒ VIỆT NAM & CÁC MODAL
+    ========================================================================= */
+    function renderBoard2D(hitR = -1, hitC = -1) {
+      const grid = document.getElementById('mineGrid2D');
+      grid.style.gridTemplateColumns = `repeat(${state.cols}, minmax(0, 1fr))`;
+      grid.innerHTML = '';
+
+      for (let r = 0; r < state.rows; r++) {
+        for (let c = 0; c < state.cols; c++) {
+          const cell = state.board[r][c];
+          const el = document.createElement('button');
+          el.type = 'button';
+          el.className = 'cell-2d ';
+
+          if (cell.revealed) {
+            if (cell.mine) {
+              el.className += (r === hitR && c === hitC) ? 'cell-mine-hit' : 'cell-revealed';
+              el.textContent = '💣';
+            } else {
+              el.className += 'cell-revealed';
+              if (cell.count > 0) {
+                el.textContent = cell.count;
+                el.classList.add(`num-${cell.count}`);
+              }
+            }
+          } else if (cell.flagged) {
+            el.className += state.victory ? 'cell-mine-safe' : 'cell-flagged';
+            el.textContent = state.victory ? '✅' : '🚩';
+          } else {
+            el.className += 'cell-hidden';
+          }
+
+          // Chuột trái / chạm
+          el.addEventListener('click', (e) => {
+            if (el._longPressed) {
+              el._longPressed = false;
+              return;
+            }
+            handleCellAction(r, c, false);
+          });
+
+          // Chuột phải cắm cờ
+          el.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            handleCellAction(r, c, true);
+          });
+
+          // Nhấn đúp hoặc chuột giữa mở nhanh (chord)
+          el.addEventListener('dblclick', () => chordCell(r, c));
+          el.addEventListener('auxclick', (e) => {
+            if (e.button === 1) {
+              e.preventDefault();
+              chordCell(r, c);
+            }
+          });
+
+          // Nhấn giữ (long-press 380ms) trên điện thoại để cắm cờ
+          let pressTimer = null;
+          el.addEventListener('touchstart', () => {
+            el._longPressed = false;
+            pressTimer = setTimeout(() => {
+              el._longPressed = true;
+              handleCellAction(r, c, true);
+            }, 380);
+          }, { passive: true });
+          const cancelPress = () => { if (pressTimer) clearTimeout(pressTimer); };
+          el.addEventListener('touchend', cancelPress);
+          el.addEventListener('touchmove', cancelPress);
+          el.addEventListener('touchcancel', cancelPress);
+
+          grid.appendChild(el);
+        }
+      }
+    }
+
+    function renderVietnamMap() {
+      const group = document.getElementById('mapMarkersGroup');
+      group.innerHTML = '';
+
+      CAMPAIGNS.forEach((camp, idx) => {
+        const isSelected = idx === state.campaignIdx;
+        const isDone = !!progressData.completed[camp.id];
+
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('class', 'cursor-pointer');
+        g.addEventListener('click', () => {
+          initGame(idx, false);
+          showToast(`Đã chọn chiến dịch: ${camp.name}`);
+        });
+
+        // Vòng sáng lan tỏa
+        const pulse = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        pulse.setAttribute('cx', camp.mapX);
+        pulse.setAttribute('cy', camp.mapY);
+        pulse.setAttribute('r', isSelected ? '7' : '5');
+        pulse.setAttribute('fill', isDone ? '#4ea864' : '#ffd166');
+        pulse.setAttribute('class', 'map-pulse');
+        g.appendChild(pulse);
+
+        // Chấm mốc chính
+        const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        dot.setAttribute('cx', camp.mapX);
+        dot.setAttribute('cy', camp.mapY);
+        dot.setAttribute('r', isSelected ? '6.5' : '5');
+        dot.setAttribute('fill', isSelected ? '#ffd166' : (isDone ? '#4ea864' : '#e0c887'));
+        dot.setAttribute('stroke', '#15231a');
+        dot.setAttribute('stroke-width', '2');
+        dot.setAttribute('filter', 'url(#glowGold)');
+        g.appendChild(dot);
+
+        // Cờ chiến thắng nếu đã hoàn thành
+        if (isDone) {
+          const flagTxt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          flagTxt.setAttribute('x', camp.mapX + 7);
+          flagTxt.setAttribute('y', camp.mapY - 5);
+          flagTxt.setAttribute('font-size', '11');
+          flagTxt.textContent = '🚩';
+          g.appendChild(flagTxt);
+        }
+
+        // Nhãn tên địa danh
+        const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        const offsetX = camp.mapX > 155 ? -8 : 10;
+        const anchor = camp.mapX > 155 ? 'end' : 'start';
+        label.setAttribute('x', camp.mapX + offsetX);
+        label.setAttribute('y', camp.mapY + 3);
+        label.setAttribute('text-anchor', anchor);
+        label.setAttribute('fill', isSelected ? '#ffd166' : '#eae8d5');
+        label.setAttribute('font-size', isSelected ? '10.5' : '9.5');
+        label.setAttribute('font-weight', isSelected ? '800' : '600');
+        label.textContent = `${idx + 1}. ${camp.name.split(' - ')[0].split(' & ')[0]}`;
+        g.appendChild(label);
+
+        group.appendChild(g);
+      });
+    }
+
+    function renderCampaignList() {
+      const container = document.getElementById('campaignList');
+      container.innerHTML = '';
+      let doneCount = 0;
+
+      CAMPAIGNS.forEach((camp, idx) => {
+        const isDone = !!progressData.completed[camp.id];
+        if (isDone) doneCount++;
+        const isSel = idx === state.campaignIdx;
+        const best = progressData.bestTimes[camp.id];
+
+        const btn = document.createElement('button');
+        btn.className = `w-full text-left px-3 py-2 rounded-xl border transition-all flex items-center justify-between gap-2 ${
+          isSel
+            ? 'bg-[#284230] border-[#e0c887] shadow-md'
+            : 'bg-[#122017] border-[#85936c]/35 hover:border-[#e0c887]/60'
+        }`;
+        btn.innerHTML = `
+          <div class="min-w-0">
+            <div class="text-xs font-bold ${isSel ? 'text-[#e0c887]' : 'text-[#eae8d5]'} truncate">
+              ${idx + 1}. ${camp.name}
+            </div>
+            <div class="text-[10px] text-[#eae8d5]/70">
+              ${camp.rows}×${camp.cols} • ${camp.mines} mìn • ${camp.period}
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            ${isDone ? '<span class="text-xs font-bold text-emerald-400">🚩 Xong</span>' : '<span class="text-[10px] text-[#eae8d5]/50">Chưa xong</span>'}
+            ${best ? `<div class="text-[10px] text-[#e0c887]">🏆 ${formatTime(best)}</div>` : ''}
+          </div>
+        `;
+        btn.addEventListener('click', () => initGame(idx, false));
+        container.appendChild(btn);
+      });
+
+      document.getElementById('progressCount').textContent = `${doneCount}/${CAMPAIGNS.length} Hoàn thành`;
+    }
+
+    function updateCampaignUI() {
+      const camp = getCurrentCampaign();
+      document.getElementById('infoTitle').textContent = `${camp.name} (${camp.period})`;
+      document.getElementById('infoTerrainBadge').textContent = camp.terrainName;
+      document.getElementById('infoDesc').textContent = camp.history;
+      document.getElementById('infoSource').textContent = camp.source;
+      document.getElementById('missionStatusText').textContent =
+        `Chiến dịch: ${camp.name} (${camp.rows}×${camp.cols} • ${camp.mines} mìn)`;
+      renderVietnamMap();
+      renderCampaignList();
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function updateCountersUI() {
+      let flagged = 0;
+      for (let r = 0; r < state.rows; r++) {
+        for (let c = 0; c < state.cols; c++) {
+          if (state.board[r][c].flagged) flagged++;
+        }
+      }
+      document.getElementById('mineCounter').textContent = state.totalMines - flagged;
+
+      const timerEl = document.getElementById('timerDisplay');
+      if (state.timerMode === 'countdown') {
+        document.getElementById('timerModeLabel').textContent = 'Đếm ngược';
+        timerEl.textContent = formatTime(state.timeLeft);
+        if (state.timeLeft <= 15 && !state.gameOver && !state.firstClick) {
+          timerEl.classList.add('timer-danger');
+        } else {
+          timerEl.classList.remove('timer-danger');
+        }
+      } else {
+        document.getElementById('timerModeLabel').textContent = 'Bấm giờ';
+        timerEl.textContent = formatTime(state.elapsed);
+        timerEl.classList.remove('timer-danger');
+      }
+    }
+
+    function showResultModal(isWin, usedTime = 0, isTimeout = false) {
+      const camp = getCurrentCampaign();
+      const badge = document.getElementById('resBadge');
+      const title = document.getElementById('resTitle');
+      const msg = document.getElementById('resMessage');
+
+      if (isWin) {
+        badge.className = 'inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase mb-1 bg-emerald-900/80 text-emerald-300 border border-emerald-500/50';
+        badge.textContent = '⭐ Hoàn thành Xuất sắc';
+        title.textContent = `Giải phóng hoàn toàn ${camp.name}!`;
+        msg.textContent = `Đồng chí đã rà phá an toàn toàn bộ ${camp.mines} quả mìn trong thời gian ${formatTime(usedTime)}. Vùng đất sạch đã sẵn sàng cho hòa bình!`;
+        document.getElementById('btnResView3D').classList.remove('hidden');
+      } else {
+        badge.className = 'inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase mb-1 bg-red-900/80 text-red-200 border border-red-500/50';
+        badge.textContent = isTimeout ? '⏳ Hết thời gian' : '💥 Chạm mìn';
+        title.textContent = isTimeout ? 'Hết giờ làm nhiệm vụ!' : 'Cảnh báo: Đã kích hoạt vật liệu nổ!';
+        msg.textContent = isTimeout
+          ? `Thời gian rà phá tại ${camp.name} đã hết. Hãy điều chỉnh thời gian hoặc thử lại nhiệm vụ.`
+          : `Rất tiếc! Đồng chí đã chạm phải mìn tại ${camp.name}. Hãy quan sát kỹ các con số chỉ dẫn và cắm cờ đánh dấu trước khi đào.`;
+        document.getElementById('btnResView3D').classList.add('hidden');
+      }
+
+      document.getElementById('resHistory').textContent = camp.history;
+      document.getElementById('resSource').textContent = camp.source;
+      document.getElementById('resultModal').classList.remove('hidden');
+    }
+
+    function renderHistoryModal() {
+      const list = document.getElementById('historyListContent');
+      list.innerHTML = '';
+      CAMPAIGNS.forEach((camp, idx) => {
+        const isDone = !!progressData.completed[camp.id];
+        const best = progressData.bestTimes[camp.id];
+        const card = document.createElement('div');
+        card.className = 'bg-[#0f1a13] border border-[#85936c]/45 rounded-xl p-3.5 space-y-1.5';
+        card.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-sm font-extrabold text-[#e0c887]">${idx + 1}. ${camp.name} <span class="text-xs font-normal text-[#eae8d5]/70">(${camp.period})</span></h4>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${isDone ? 'bg-emerald-900/70 text-emerald-300' : 'bg-[#1c2e22] text-[#eae8d5]/60'}">
+              ${isDone ? '🚩 Đã hoàn thành' + (best ? ' • ' + formatTime(best) : '') : 'Chưa hoàn thành'}
+            </span>
+          </div>
+          <div class="text-[11px] text-[#85936c]">Địa hình 3D: ${camp.terrainName} • Lưới ${camp.rows}×${camp.cols} (${camp.mines} mìn)</div>
+          <p class="text-xs text-[#eae8d5]/90 leading-relaxed">${camp.history}</p>
+          <div class="text-[11px] text-[#e0c887]/85 italic">Nguồn dẫn chứng: ${camp.source}</div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    /* =========================================================================
+       7. CHẾ ĐỘ 3D CHÂN THỰC (THREE.JS REALISTIC 3D SCENE)
+    ========================================================================= */
+    class Realistic3DScene {
+      constructor(containerId) {
+        this.container = document.getElementById(containerId);
+        this.scene = new THREE.Scene();
+        this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
+        this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.container.appendChild(this.renderer.domElement);
+
+        this.raycaster = new THREE.Raycaster();
+        this.pointer = new THREE.Vector2();
+
+        // Điều khiển camera quỹ đạo (Orbit)
+        this.orbit = {
+          theta: Math.PI * 0.25,
+          phi: Math.PI * 0.30,
+          radius: 17,
+          target: new THREE.Vector3(0, 0, 0),
+          autoOrbit: false
+        };
+
+        this.boardGroup = new THREE.Group();
+        this.envGroup = new THREE.Group();
+        this.victoryGroup = new THREE.Group();
+        this.scene.add(this.boardGroup, this.envGroup, this.victoryGroup);
+
+        this.tiles = [];
+        this.flagMeshes = [];
+        this.mineMeshes = [];
+        this.sapper = null;
+        this.sapperTargetPos = new THREE.Vector3(0, 0.4, 0);
+        this.radarRing = null;
+        this.vnFlagCloth = null;
+        this.clock = new THREE.Clock();
+
+        this.setupLights();
+        this.setupControls();
+        this.buildSapperCharacter();
+        this.resize();
+        window.addEventListener('resize', () => this.resize());
+      }
+
+      setupLights() {
+        this.hemiLight = new THREE.HemisphereLight(0xdbe8d8, 0x263322, 0.75);
+        this.scene.add(this.hemiLight);
+
+        this.dirLight = new THREE.DirectionalLight(0xfff4d6, 1.15);
+        this.dirLight.position.set(14, 24, 12);
+        this.dirLight.castShadow = true;
+        this.dirLight.shadow.mapSize.width = 1024;
+        this.dirLight.shadow.mapSize.height = 1024;
+        this.dirLight.shadow.camera.near = 2;
+        this.dirLight.shadow.camera.far = 60;
+        const d = 16;
+        this.dirLight.shadow.camera.left = -d;
+        this.dirLight.shadow.camera.right = d;
+        this.dirLight.shadow.camera.top = d;
+        this.dirLight.shadow.camera.bottom = -d;
+        this.scene.add(this.dirLight);
+      }
+
+      // Tạo kết cấu bề mặt (Procedural CanvasTexture)
+      createSoilTexture(baseHex, accentHex, numberText = null, numColor = '#fff') {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, 128, 128);
+
+        // Hạt đất / cỏ tự nhiên
+        for (let i = 0; i < 240; i++) {
+          ctx.fillStyle = i % 2 === 0 ? accentHex : 'rgba(0,0,0,0.16)';
+          const x = Math.random() * 128;
+          const y = Math.random() * 128;
+          const sz = 1 + Math.random() * 3.5;
+          ctx.fillRect(x, y, sz, sz);
+        }
+
+        // Viền ô nhẹ
+        ctx.strokeStyle = 'rgba(224, 200, 135, 0.25)';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(2, 2, 124, 124);
+
+        if (numberText) {
+          ctx.fillStyle = 'rgba(15, 25, 18, 0.55)';
+          ctx.beginPath();
+          ctx.arc(64, 64, 38, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.font = '800 64px "Be Vietnam Pro", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = numColor;
+          ctx.fillText(numberText, 64, 68);
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      buildSapperCharacter() {
+        const g = new THREE.Group();
+
+        // Thân quân phục xanh rêu
+        const body = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.28, 0.65, 10),
+          new THREE.MeshStandardMaterial({ color: 0x3b5938, roughness: 0.8 })
+        );
+        body.position.y = 0.55;
+        body.castShadow = true;
+        g.add(body);
+
+        // Đầu & Mũ cối bộ đội Việt Nam
+        const head = new THREE.Mesh(
+          new THREE.SphereGeometry(0.18, 12, 12),
+          new THREE.MeshStandardMaterial({ color: 0xe6be9a, roughness: 0.7 })
+        );
+        head.position.y = 1.02;
+        head.castShadow = true;
+        g.add(head);
+
+        const pithHelmet = new THREE.Mesh(
+          new THREE.ConeGeometry(0.28, 0.2, 14),
+          new THREE.MeshStandardMaterial({ color: 0x4b693c, roughness: 0.75 })
+        );
+        pithHelmet.position.y = 1.15;
+        pithHelmet.castShadow = true;
+        g.add(pithHelmet);
+
+        // Cần máy dò mìn
+        const rod = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.025, 0.025, 1.05, 8),
+          new THREE.MeshStandardMaterial({ color: 0xc9c9c9, metalness: 0.7, roughness: 0.3 })
+        );
+        rod.position.set(0.22, 0.48, 0.38);
+        rod.rotation.x = Math.PI * 0.32;
+        g.add(rod);
+
+        // Đĩa dò mìn
+        const coil = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18, 0.18, 0.04, 16),
+          new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.5, roughness: 0.4 })
+        );
+        coil.position.set(0.22, 0.14, 0.75);
+        g.add(coil);
+
+        // Vòng sóng radar quét xanh phát sáng
+        const ringGeo = new THREE.RingGeometry(0.22, 0.32, 24);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0x52ff8a,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.85
+        });
+        this.radarRing = new THREE.Mesh(ringGeo, ringMat);
+        this.radarRing.rotation.x = -Math.PI / 2;
+        this.radarRing.position.set(0.22, 0.08, 0.75);
+        g.add(this.radarRing);
+
+        this.sapper = g;
+        this.scene.add(this.sapper);
+      }
+
+      buildCampaignScene(camp, gameState) {
+        // Xóa nhóm cũ
+        while (this.boardGroup.children.length) this.boardGroup.remove(this.boardGroup.children[0]);
+        while (this.envGroup.children.length) this.envGroup.remove(this.envGroup.children[0]);
+        while (this.victoryGroup.children.length) this.victoryGroup.remove(this.victoryGroup.children[0]);
+
+        this.tiles = [];
+        this.flagMeshes = [];
+        this.mineMeshes = [];
+        this.vnFlagCloth = null;
+        this.orbit.autoOrbit = false;
+
+        // Bầu trời & sương mù theo vùng miền
+        this.scene.background = new THREE.Color(camp.theme3D.skyBottom);
+        this.scene.fog = new THREE.FogExp2(camp.theme3D.fog, camp.theme3D.fogDensity);
+
+        // Nền đất rộng xung quanh bãi mìn
+        const groundGeo = new THREE.PlaneGeometry(90, 90);
+        const groundMat = new THREE.MeshStandardMaterial({
+          color: camp.theme3D.grassColor,
+          roughness: 0.95
+        });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = -0.15;
+        ground.receiveShadow = true;
+        this.envGroup.add(ground);
+
+        // Kết cấu ô đất
+        this.texHidden = this.createSoilTexture(camp.theme3D.grassColor, camp.theme3D.soilColor);
+        this.texRevealed = this.createSoilTexture(camp.theme3D.revealedColor, camp.theme3D.soilColor);
+        this.numTextures = {};
+        const numColors = ['', '#6ec1e4', '#7ed957', '#ff6b6b', '#c792ea', '#ffcb6b', '#4fd1c5', '#f78c6c', '#eae8d5'];
+        for (let i = 1; i <= 8; i++) {
+          this.numTextures[i] = this.createSoilTexture(camp.theme3D.revealedColor, camp.theme3D.soilColor, String(i), numColors[i]);
+        }
+
+        // Tạo lưới ô 3D có độ cao nhấp nhô tự nhiên
+        const spacing = 1.08;
+        const offsetX = ((gameState.cols - 1) * spacing) / 2;
+        const offsetZ = ((gameState.rows - 1) * spacing) / 2;
+
+        const tileGeo = new THREE.BoxGeometry(1.0, 0.36, 1.0);
+        for (let r = 0; r < gameState.rows; r++) {
+          this.tiles[r] = [];
+          for (let c = 0; c < gameState.cols; c++) {
+            const mat = new THREE.MeshStandardMaterial({
+              map: this.texHidden,
+              roughness: 0.88
+            });
+            const mesh = new THREE.Mesh(tileGeo, mat);
+            const x = c * spacing - offsetX;
+            const z = r * spacing - offsetZ;
+            const bump = (Math.sin(r * 1.3 + c * 0.9) * 0.04);
+            mesh.position.set(x, bump, z);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            mesh.userData = { r, c, baseY: bump };
+            this.boardGroup.add(mesh);
+            this.tiles[r][c] = mesh;
+          }
+        }
+
+        // Cảnh vật xung quanh đặc trưng vùng miền
+        const bound = Math.max(gameState.rows, gameState.cols) * spacing * 0.5 + 1.8;
+        this.buildEnvironmentProps(camp.theme3D.propType, bound);
+
+        // Đặt lại vị trí bộ đội & camera
+        this.sapper.position.set(-bound + 0.8, 0.15, bound - 0.8);
+        this.sapperTargetPos.copy(this.sapper.position);
+        this.orbit.radius = Math.max(13, Math.max(gameState.rows, gameState.cols) * 1.45);
+        this.updateCamera();
+        this.syncBoard(gameState);
+      }
+
+      buildEnvironmentProps(type, bound) {
+        // Hàng rào cọc gỗ & bao cát công sự bao quanh bãi mìn
+        const postMat = new THREE.MeshStandardMaterial({ color: 0x5c4028, roughness: 0.9 });
+        const sandbagMat = new THREE.MeshStandardMaterial({ color: 0x9c8b68, roughness: 0.95 });
+
+        for (let i = -3; i <= 3; i++) {
+          const pos = i * (bound * 0.32);
+          [
+            [pos, -bound], [pos, bound], [-bound, pos], [bound, pos]
+          ].forEach(([x, z]) => {
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.9, 6), postMat);
+            post.position.set(x, 0.3, z);
+            post.castShadow = true;
+            this.envGroup.add(post);
+          });
+        }
+
+        // Bao cát ở 4 góc
+        [[-bound, -bound], [bound, -bound], [-bound, bound], [bound, bound]].forEach(([x, z]) => {
+          for (let k = 0; k < 3; k++) {
+            const bag = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.28, 0.45), sandbagMat);
+            bag.position.set(x + (k - 1) * 0.3, 0.05 + (k % 2) * 0.22, z);
+            bag.rotation.y = Math.random() * 0.5;
+            bag.castShadow = true;
+            this.envGroup.add(bag);
+          }
+        });
+
+        // Cây cối / Đồi núi / Tường gạch cổ tùy vùng miền
+        const ringRadius = bound + 3.5;
+        for (let i = 0; i < 16; i++) {
+          const angle = (i / 16) * Math.PI * 2;
+          const dist = ringRadius + (i % 3) * 2.2;
+          const x = Math.cos(angle) * dist;
+          const z = Math.sin(angle) * dist;
+
+          if (type === 'limestone') {
+            const rock = new THREE.Mesh(
+              new THREE.ConeGeometry(1.4 + (i % 3) * 0.6, 3.2 + (i % 4), 6),
+              new THREE.MeshStandardMaterial({ color: 0x626b67, roughness: 0.95 })
+            );
+            rock.position.set(x, 1.4, z);
+            rock.castShadow = true;
+            this.envGroup.add(rock);
+          } else if (type === 'citadel' && i % 2 === 0) {
+            const wall = new THREE.Mesh(
+              new THREE.BoxGeometry(2.6, 1.8, 0.7),
+              new THREE.MeshStandardMaterial({ color: 0x7a4232, roughness: 0.9 })
+            );
+            wall.position.set(x, 0.75, z);
+            wall.rotation.y = angle + Math.PI / 2;
+            wall.castShadow = true;
+            this.envGroup.add(wall);
+          } else {
+            // Cây xanh nhiệt đới / rừng cao su / rừng Trường Sơn
+            const trunk = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.14, 0.2, 1.6, 7),
+              new THREE.MeshStandardMaterial({ color: 0x4f3522, roughness: 0.9 })
+            );
+            trunk.position.set(x, 0.7, z);
+            trunk.castShadow = true;
+            const leaves = new THREE.Mesh(
+              new THREE.ConeGeometry(1.1, 2.4, 8),
+              new THREE.MeshStandardMaterial({ color: type === 'jungle' ? 0x1f4722 : 0x2f5e2c, roughness: 0.85 })
+            );
+            leaves.position.set(x, 2.2, z);
+            leaves.castShadow = true;
+            this.envGroup.add(trunk, leaves);
+          }
+        }
+      }
+
+      syncBoard(gameState, focusR = -1, focusC = -1, isLoss = false) {
+        // Xóa cờ & mìn cũ để cập nhật sạch
+        this.flagMeshes.forEach(m => this.boardGroup.remove(m));
+        this.flagMeshes = [];
+        this.mineMeshes.forEach(m => this.boardGroup.remove(m));
+        this.mineMeshes = [];
+
+        for (let r = 0; r < gameState.rows; r++) {
+          for (let c = 0; c < gameState.cols; c++) {
+            const cell = gameState.board[r][c];
+            const tile = this.tiles[r]?.[c];
+            if (!tile) continue;
+
+            if (cell.revealed) {
+              tile.position.y = tile.userData.baseY - 0.12;
+              if (cell.mine) {
+                tile.material.map = this.texRevealed;
+                this.addMineMesh(tile.position.x, tile.position.z, isLoss);
+              } else {
+                tile.material.map = cell.count > 0 ? this.numTextures[cell.count] : this.texRevealed;
+              }
+            } else {
+              tile.position.y = tile.userData.baseY;
+              tile.material.map = this.texHidden;
+              if (cell.flagged) {
+                this.addFlagMesh(tile.position.x, tile.position.y + 0.18, tile.position.z);
+              }
+            }
+            tile.material.needsUpdate = true;
+          }
+        }
+
+        // Di chuyển Bộ đội Công binh tới ô vừa tương tác
+        if (focusR >= 0 && focusC >= 0 && this.tiles[focusR]?.[focusC]) {
+          const targetTile = this.tiles[focusR][focusC];
+          this.sapperTargetPos.set(targetTile.position.x, targetTile.position.y + 0.18, targetTile.position.z);
+        }
+      }
+
+      addFlagMesh(x, y, z) {
+        const g = new THREE.Group();
+        const pole = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.03, 0.03, 0.85, 6),
+          new THREE.MeshStandardMaterial({ color: 0xe0c887, metalness: 0.4 })
+        );
+        pole.position.y = 0.42;
+        const cloth = new THREE.Mesh(
+          new THREE.BoxGeometry(0.45, 0.28, 0.04),
+          new THREE.MeshStandardMaterial({ color: 0xd93829, roughness: 0.6 })
+        );
+        cloth.position.set(0.22, 0.68, 0);
+        g.add(pole, cloth);
+        g.position.set(x, y, z);
+        g.userData.cloth = cloth;
+        this.boardGroup.add(g);
+        this.flagMeshes.push(g);
+      }
+
+      addMineMesh(x, z, exploded = false) {
+        const mine = new THREE.Mesh(
+          new THREE.SphereGeometry(0.28, 14, 14),
+          new THREE.MeshStandardMaterial({
+            color: exploded ? 0xff4422 : 0x2a2e2b,
+            metalness: 0.6,
+            roughness: 0.35,
+            emissive: exploded ? 0xaa1100 : 0x000000
+          })
+        );
+        mine.position.set(x, 0.22, z);
+        mine.castShadow = true;
+        this.boardGroup.add(mine);
+        this.mineMeshes.push(mine);
+      }
+
+      // Chế độ Nghiệm thu bãi mìn 3D khi Chiến thắng
+      triggerVictoryShow() {
+        this.orbit.autoOrbit = true;
+        while (this.victoryGroup.children.length) this.victoryGroup.remove(this.victoryGroup.children[0]);
+
+        // Dựng lá cờ đỏ sao vàng 3D ở giữa chiến trường
+        const pole = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.06, 0.08, 3.8, 10),
+          new THREE.MeshStandardMaterial({ color: 0xe0c887, metalness: 0.6, roughness: 0.3 })
+        );
+        pole.position.y = 1.9;
+        pole.castShadow = true;
+        this.victoryGroup.add(pole);
+
+        // Texture Cờ đỏ sao vàng
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 170;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#da251d';
+        ctx.fillRect(0, 0, 256, 170);
+        ctx.fillStyle = '#ffff00';
+        ctx.beginPath();
+        const cx = 128, cy = 85, spikes = 5, outer = 46, inner = 19;
+        for (let i = 0; i < spikes * 2; i++) {
+          const rad = (i * Math.PI) / spikes - Math.PI / 2;
+          const r = i % 2 === 0 ? outer : inner;
+          const px = cx + Math.cos(rad) * r;
+          const py = cy + Math.sin(rad) * r;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        const flagTex = new THREE.CanvasTexture(c);
+        const flagGeo = new THREE.PlaneGeometry(1.9, 1.25, 10, 4);
+        const flagMat = new THREE.MeshStandardMaterial({ map: flagTex, side: THREE.DoubleSide });
+        this.vnFlagCloth = new THREE.Mesh(flagGeo, flagMat);
+        this.vnFlagCloth.position.set(0.95, 3.15, 0);
+        this.victoryGroup.add(this.vnFlagCloth);
+
+        // Mìn được nâng lên vô hiệu hóa an toàn với hào quang xanh lá + hoa cỏ hòa bình
+        for (let r = 0; r < state.rows; r++) {
+          for (let c = 0; c < state.cols; c++) {
+            const tile = this.tiles[r][c];
+            if (state.board[r][c].mine) {
+              const halo = new THREE.Mesh(
+                new THREE.RingGeometry(0.25, 0.42, 20),
+                new THREE.MeshBasicMaterial({ color: 0x52ff8a, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })
+              );
+              halo.rotation.x = -Math.PI / 2;
+              halo.position.set(tile.position.x, 0.45, tile.position.z);
+              this.victoryGroup.add(halo);
+            } else if ((r + c) % 3 === 0) {
+              // Hoa vàng nhỏ mọc trên đất sạch
+              const flower = new THREE.Mesh(
+                new THREE.SphereGeometry(0.09, 8, 8),
+                new THREE.MeshStandardMaterial({ color: 0xffd166 })
+              );
+              flower.position.set(tile.position.x + 0.2, 0.16, tile.position.z - 0.2);
+              this.victoryGroup.add(flower);
+            }
+          }
+        }
+      }
+
+      setupControls() {
+        const dom = this.renderer.domElement;
+        let isDragging = false;
+        let dragMoved = false;
+        let startX = 0, startY = 0;
+        let pinchDist = 0;
+
+        const onDown = (clientX, clientY, button = 0) => {
+          isDragging = true;
+          dragMoved = false;
+          startX = clientX;
+          startY = clientY;
+          this._dragButton = button;
+          this.orbit.autoOrbit = false;
+        };
+
+        const onMove = (clientX, clientY) => {
+          if (!isDragging) return;
+          const dx = clientX - startX;
+          const dy = clientY - startY;
+          if (Math.hypot(dx, dy) > 6) dragMoved = true;
+          if (dragMoved) {
+            this.orbit.theta -= dx * 0.008;
+            this.orbit.phi = Math.max(0.22, Math.min(Math.PI * 0.46, this.orbit.phi - dy * 0.008));
+            startX = clientX;
+            startY = clientY;
+            this.updateCamera();
+          }
+        };
+
+        const onUp = (clientX, clientY, isRightClick = false) => {
+          if (!isDragging) return;
+          isDragging = false;
+          if (!dragMoved) {
+            this.pickTile(clientX, clientY, isRightClick);
+          }
+        };
+
+        dom.addEventListener('mousedown', (e) => onDown(e.clientX, e.clientY, e.button));
+        window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+        window.addEventListener('mouseup', (e) => onUp(e.clientX, e.clientY, e.button === 2));
+        dom.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        dom.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          this.orbit.radius = Math.max(7, Math.min(28, this.orbit.radius + e.deltaY * 0.012));
+          this.updateCamera();
+        }, { passive: false });
+
+        // Hỗ trợ cảm ứng 1 ngón xoay/chạm, 2 ngón chụm thu phóng
+        dom.addEventListener('touchstart', (e) => {
+          if (e.touches.length === 1) {
+            onDown(e.touches[0].clientX, e.touches[0].clientY, 0);
+          } else if (e.touches.length === 2) {
+            isDragging = false;
+            pinchDist = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY
+            );
+          }
+        }, { passive: true });
+
+        dom.addEventListener('touchmove', (e) => {
+          if (e.touches.length === 1 && isDragging) {
+            onMove(e.touches[0].clientX, e.touches[0].clientY);
+          } else if (e.touches.length === 2) {
+            const newDist = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY
+            );
+            this.orbit.radius = Math.max(7, Math.min(28, this.orbit.radius - (newDist - pinchDist) * 0.04));
+            pinchDist = newDist;
+            this.updateCamera();
+          }
+        }, { passive: true });
+
+        dom.addEventListener('touchend', (e) => {
+          if (e.changedTouches.length === 1) {
+            onUp(e.changedTouches[0].clientX, e.changedTouches[0].clientY, false);
+          }
+        });
+      }
+
+      pickTile(clientX, clientY, isRightClick) {
+        const rect = this.renderer.domElement.getBoundingClientRect();
+        this.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        this.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        this.raycaster.setFromCamera(this.pointer, this.camera);
+
+        const flatTiles = this.tiles.flat();
+        const hits = this.raycaster.intersectObjects(flatTiles);
+        if (hits.length > 0) {
+          const { r, c } = hits[0].object.userData;
+          handleCellAction(r, c, isRightClick);
+        }
+      }
+
+      updateCamera() {
+        const { theta, phi, radius, target } = this.orbit;
+        this.camera.position.x = target.x + radius * Math.sin(phi) * Math.cos(theta);
+        this.camera.position.y = target.y + radius * Math.cos(phi);
+        this.camera.position.z = target.z + radius * Math.sin(phi) * Math.sin(theta);
+        this.camera.lookAt(target);
+      }
+
+      resetCamera() {
+        this.orbit.theta = Math.PI * 0.25;
+        this.orbit.phi = Math.PI * 0.30;
+        this.orbit.radius = Math.max(13, Math.max(state.rows, state.cols) * 1.45);
+        this.orbit.autoOrbit = false;
+        this.updateCamera();
+      }
+
+      resize() {
+        const w = this.container.clientWidth || 600;
+        const h = this.container.clientHeight || 440;
+        this.camera.aspect = w / h;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(w, h);
+      }
+
+      animate() {
+        requestAnimationFrame(() => this.animate());
+        if (state.viewMode !== '3d') return;
+
+        const t = this.clock.getElapsedTime();
+
+        // Di chuyển Bộ đội Công binh mượt mà
+        if (this.sapper) {
+          this.sapper.position.lerp(this.sapperTargetPos, 0.1);
+          const dx = this.sapperTargetPos.x - this.sapper.position.x;
+          const dz = this.sapperTargetPos.z - this.sapper.position.z;
+          if (Math.hypot(dx, dz) > 0.05) {
+            this.sapper.rotation.y = Math.atan2(dx, dz);
+          }
+          // Vòng sóng radar quét
+          if (this.radarRing) {
+            const s = 0.8 + (Math.sin(t * 5) * 0.35 + 0.35);
+            this.radarRing.scale.set(s, s, 1);
+            this.radarRing.material.opacity = 1.1 - s * 0.5;
+          }
+        }
+
+        // Cờ cảnh báo phấp phới
+        this.flagMeshes.forEach((f, i) => {
+          if (f.userData.cloth) {
+            f.userData.cloth.rotation.y = Math.sin(t * 4 + i) * 0.2;
+          }
+        });
+
+        // Cờ đỏ sao vàng tung bay khi chiến thắng
+        if (this.vnFlagCloth) {
+          this.vnFlagCloth.rotation.y = Math.sin(t * 3.5) * 0.16;
+        }
+
+        // Camera bay lượn điện ảnh khi chiến thắng
+        if (this.orbit.autoOrbit) {
+          this.orbit.theta += 0.0055;
+          this.updateCamera();
+        }
+
+        this.renderer.render(this.scene, this.camera);
+      }
+    }
+
+    let scene3D = null;
+
+    /* =========================================================================
+       8. ĐIỀU KHIỂN GIAO DIỆN, PHÍM TẮT & KHỞI TẠO
+    ========================================================================= */
+    function setInputMode(mode) {
+      state.inputMode = mode;
+      const btnDig = document.getElementById('btnModeDig');
+      const btnFlag = document.getElementById('btnModeFlag');
+      if (mode === 'dig') {
+        btnDig.className = 'mode-switch-btn active-dig mil-panel rounded-xl py-2.5 px-3 flex items-center justify-center gap-2 font-bold text-sm sm:text-base border-2';
+        btnFlag.className = 'mode-switch-btn mil-panel rounded-xl py-2.5 px-3 flex items-center justify-center gap-2 font-bold text-sm sm:text-base border-2 border-[#85936c]/50';
+      } else {
+        btnFlag.className = 'mode-switch-btn active-flag mil-panel rounded-xl py-2.5 px-3 flex items-center justify-center gap-2 font-bold text-sm sm:text-base border-2';
+        btnDig.className = 'mode-switch-btn mil-panel rounded-xl py-2.5 px-3 flex items-center justify-center gap-2 font-bold text-sm sm:text-base border-2 border-[#85936c]/50';
+      }
+    }
+
+    function setViewMode(mode) {
+      state.viewMode = mode;
+      const v2 = document.getElementById('view2D');
+      const v3 = document.getElementById('view3D');
+      const btnText = document.getElementById('btnToggleViewText');
+
+      if (mode === '3d') {
+        v2.classList.add('hidden');
+        v3.classList.remove('hidden');
+        btnText.textContent = 'Về chế độ 2D';
+        if (!scene3D) {
+          scene3D = new Realistic3DScene('threeContainer');
+          scene3D.buildCampaignScene(getCurrentCampaign(), state);
+          scene3D.animate();
+        } else {
+          scene3D.resize();
+          scene3D.syncBoard(state);
+        }
+      } else {
+        v3.classList.add('hidden');
+        v2.classList.remove('hidden');
+        btnText.textContent = 'Lên 3D Chân thực';
+      }
+    }
+
+    function togglePause() {
+      if (state.gameOver) return;
+      state.paused = !state.paused;
+      document.getElementById('pauseOverlay').classList.toggle('hidden', !state.paused);
+    }
+
+    function bindEvents() {
+      document.getElementById('btnModeDig').addEventListener('click', () => setInputMode('dig'));
+      document.getElementById('btnModeFlag').addEventListener('click', () => setInputMode('flag'));
+
+      document.getElementById('btnToggleView').addEventListener('click', () => {
+        setViewMode(state.viewMode === '2d' ? '3d' : '2d');
+      });
+      document.getElementById('btnBack2D').addEventListener('click', () => setViewMode('2d'));
+      document.getElementById('btnResetCam3D').addEventListener('click', () => {
+        if (scene3D) scene3D.resetCamera();
+      });
+
+      document.getElementById('btnPause').addEventListener('click', togglePause);
+      document.getElementById('btnResume').addEventListener('click', togglePause);
+      document.getElementById('btnRestart').addEventListener('click', () => initGame(state.campaignIdx, true));
+
+      // Âm thanh
+      document.getElementById('btnAudio').addEventListener('click', (e) => {
+        audio.enabled = !audio.enabled;
+        e.currentTarget.textContent = audio.enabled ? '🔊' : '🔇';
+        showToast(audio.enabled ? 'Đã bật âm thanh' : 'Đã tắt âm thanh');
+      });
+
+      // Chế độ thời gian
+      const btnCD = document.getElementById('modeCountdown');
+      const btnSW = document.getElementById('modeStopwatch');
+      const presetsBox = document.getElementById('countdownPresets');
+
+      btnCD.addEventListener('click', () => {
+        state.timerMode = 'countdown';
+        btnCD.classList.add('mil-btn-active');
+        btnSW.classList.remove('mil-btn-active');
+        presetsBox.classList.remove('hidden');
+        initGame(state.campaignIdx, true);
+      });
+      btnSW.addEventListener('click', () => {
+        state.timerMode = 'stopwatch';
+        btnSW.classList.add('mil-btn-active');
+        btnCD.classList.remove('mil-btn-active');
+        presetsBox.classList.add('hidden');
+        initGame(state.campaignIdx, true);
+      });
+
+      document.querySelectorAll('.preset-time').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sec = parseInt(btn.dataset.sec, 10);
+          state.customCountdownSec = sec;
+          document.getElementById('customTimeInput').value = sec;
+          initGame(state.campaignIdx, true);
+          showToast(`Đã đặt thời gian đếm ngược: ${sec} giây`);
+        });
+      });
+
+      document.getElementById('btnApplyCustomTime').addEventListener('click', () => {
+        let val = parseInt(document.getElementById('customTimeInput').value, 10);
+        if (isNaN(val)) val = 180;
+        val = Math.max(30, Math.min(999, val));
+        document.getElementById('customTimeInput').value = val;
+        state.customCountdownSec = val;
+        initGame(state.campaignIdx, true);
+        showToast(`Đã đặt thời gian tùy chỉnh: ${val} giây`);
+      });
+
+      // Modal Kết quả
+      document.getElementById('btnCloseResult').addEventListener('click', () => {
+        document.getElementById('resultModal').classList.add('hidden');
+      });
+      document.getElementById('btnResRetry').addEventListener('click', () => {
+        document.getElementById('resultModal').classList.add('hidden');
+        initGame(state.campaignIdx, true);
+      });
+      document.getElementById('btnResNext').addEventListener('click', () => {
+        document.getElementById('resultModal').classList.add('hidden');
+        const nextIdx = (state.campaignIdx + 1) % CAMPAIGNS.length;
+        initGame(nextIdx, false);
+      });
+      document.getElementById('btnResView3D').addEventListener('click', () => {
+        document.getElementById('resultModal').classList.add('hidden');
+        setViewMode('3d');
+      });
+
+      // Modal Hồ sơ Lịch sử
+      document.getElementById('btnHistory').addEventListener('click', () => {
+        renderHistoryModal();
+        document.getElementById('historyModal').classList.remove('hidden');
+      });
+      document.getElementById('btnCloseHistory').addEventListener('click', () => {
+        document.getElementById('historyModal').classList.add('hidden');
+      });
+
+      // Modal PWA
+      document.getElementById('btnInstallPWA').addEventListener('click', () => {
+        document.getElementById('pwaModal').classList.remove('hidden');
+      });
+      document.getElementById('btnClosePwa').addEventListener('click', () => {
+        document.getElementById('pwaModal').classList.add('hidden');
+      });
+      document.getElementById('btnClosePwaOk').addEventListener('click', () => {
+        document.getElementById('pwaModal').classList.add('hidden');
+      });
+      document.getElementById('btnTriggerInstall').addEventListener('click', async () => {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          document.getElementById('pwaModal').classList.add('hidden');
+        }
+      });
+
+      // Phím tắt máy tính: F (đổi cờ), 3 (đổi 2D/3D), P (tạm dừng)
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT') return;
+        const k = e.key.toLowerCase();
+        if (k === 'f') {
+          setInputMode(state.inputMode === 'dig' ? 'flag' : 'dig');
+          showToast(state.inputMode === 'flag' ? '🚩 Chế độ: Cắm cờ báo mìn' : '⛏️ Chế độ: Đào / Mở ô');
+        } else if (k === '3') {
+          setViewMode(state.viewMode === '2d' ? '3d' : '2d');
+        } else if (k === 'p') {
+          togglePause();
+        }
+      });
+    }
+
+    window.onload = function () {
+      setupPWA();
+      bindEvents();
+      initGame(0, false);
+    };
+  </script>
+</body>
+</html>
