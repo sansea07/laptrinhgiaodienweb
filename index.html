@@ -2315,23 +2315,110 @@
       bindEvents();
       initGame(0, false);
     };
-    </script>
-    // Kiểm tra định kỳ phòng trường hợp chỉnh CSS trực tiếp
-      setInterval(verifyLockBar, 1500);
-  
-      // In chữ ký Nhà phát triển trong Console (F12)
-      console.log(
-        `%c 🔒 ${DEV_INFO.creatorLabel} ${DEV_INFO.creatorName} \n ⭐ ${DEV_INFO.mentorLabel} ${DEV_INFO.mentorName} `,
-        "background:#162218; color:#f5c84c; border:1px solid #d4af37; padding:6px 10px; font-weight:bold; font-size:12px;"
-      );
-    }
-  
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", initDevLock);
+<script>
+(function () {
+  "use strict";
+
+  // Đóng băng dữ liệu tác giả để không thể ghi đè từ Console
+  const DEV_INFO = Object.freeze({
+    id: "dev-lock-bar",
+    creatorLabel: "Nhà sáng tạo:",
+    creatorName: "Trần Sơn Hải - 123781",
+    mentorLabel: "Hướng dẫn bởi:",
+    mentorName: "Hoàng Quốc Tuấn - Lớp Lập trình giao diện Web"
+  });
+
+  let tamperCount = 0;
+  const MAX_TAMPER = 3; // Nếu cố tình xóa/sửa quá 3 lần sẽ khóa màn hình
+
+  function buildLockBar() {
+    const bar = document.createElement("footer");
+    bar.id = DEV_INFO.id;
+    bar.setAttribute("data-dev-locked", "true");
+    bar.innerHTML =
+      `<span>🔒 <strong class="dev-badge">${DEV_INFO.creatorLabel}</strong> ${DEV_INFO.creatorName}</span>` +
+      `<span class="dev-sep">|</span>` +
+      `<span><strong class="dev-badge">${DEV_INFO.mentorLabel}</strong> ${DEV_INFO.mentorName}</span>`;
+    return bar;
+  }
+
+  function lockScreen() {
+    if (document.getElementById("dev-lock-overlay")) return;
+    const overlay = document.createElement("div");
+    overlay.id = "dev-lock-overlay";
+    overlay.innerHTML =
+      `<h2>🔒 KHÓA BẢN QUYỀN NHÀ PHÁT TRIỂN</h2>` +
+      `<p>Phát hiện hành vi chỉnh sửa hoặc gỡ bỏ thông tin tác giả.</p>` +
+      `<p style="margin-top:12px;"><strong>${DEV_INFO.creatorLabel}</strong> ${DEV_INFO.creatorName}<br>` +
+      `<strong>${DEV_INFO.mentorLabel}</strong> ${DEV_INFO.mentorName}</p>` +
+      `<button onclick="location.reload()" style="margin-top:18px;padding:10px 20px;border:none;border-radius:8px;background:#d4af37;color:#121c14;font-weight:700;cursor:pointer;">Tải lại ứng dụng</button>`;
+    document.body.appendChild(overlay);
+  }
+
+  function verifyLockBar() {
+    let bar = document.getElementById(DEV_INFO.id);
+    let tampered = false;
+
+    if (!bar || !document.body.contains(bar)) {
+      tampered = true;
     } else {
-      initDevLock();
+      const text = bar.textContent || "";
+      const style = window.getComputedStyle(bar);
+      const isHidden =
+        style.display === "none" ||
+        style.visibility === "hidden" ||
+        parseFloat(style.opacity) < 0.8;
+
+      if (
+        !text.includes(DEV_INFO.creatorName) ||
+        !text.includes(DEV_INFO.mentorName) ||
+        isHidden
+      ) {
+        bar.remove();
+        tampered = true;
+      }
     }
-  })();
-  </script>
+
+    if (tampered) {
+      tamperCount++;
+      document.body.appendChild(buildLockBar());
+      if (tamperCount > MAX_TAMPER) {
+        lockScreen();
+      }
+    }
+  }
+
+  function initDevLock() {
+    if (!document.getElementById(DEV_INFO.id)) {
+      document.body.appendChild(buildLockBar());
+    }
+
+    // Theo dõi mọi thay đổi DOM theo thời gian thực
+    const observer = new MutationObserver(() => {
+      verifyLockBar();
+    });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      characterData: true
+    });
+    // Kiểm tra định kỳ phòng trường hợp chỉnh CSS trực tiếp
+    setInterval(verifyLockBar, 1500);
+
+    // In chữ ký Nhà phát triển trong Console (F12)
+    console.log(
+      `%c 🔒 ${DEV_INFO.creatorLabel} ${DEV_INFO.creatorName} \n ⭐ ${DEV_INFO.mentorLabel} ${DEV_INFO.mentorName} `,
+      "background:#162218; color:#f5c84c; border:1px solid #d4af37; padding:6px 10px; font-weight:bold; font-size:12px;"
+    );
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initDevLock);
+  } else {
+    initDevLock();
+  }
+})();
+</script>
 </body>
 </html>
